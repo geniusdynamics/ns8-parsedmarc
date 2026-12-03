@@ -45,7 +45,7 @@ buildah add "${container}" ui/dist /ui
 #   Grafana stays on 12.x: 13 no longer bundles the Elasticsearch datasource
 #   (see renovate.json)
 buildah config --entrypoint=/ \
-    --label="org.nethserver.authorizations=traefik@node:routeadm" \
+    --label="org.nethserver.authorizations=traefik@node:routeadm dnshelper@cluster:dnswriter" \
     --label="org.nethserver.tcp-ports-demand=3" \
     --label="org.nethserver.rootfull=0" \
     --label="org.nethserver.min-core=3.20.1" \

@@ -145,6 +145,13 @@ DEFAULTS = {
     "splunk_url": "",
     "splunk_index": "email",
     "splunk_skip_verify": False,
+    # Addresses that receive the reports, published for the modules that
+    # create DMARC and TLS-RPT records (ns8-mailcow, ns8-carbonio,
+    # ns8-postal: get-configuration report_addresses)
+    "report_addresses": {"dmarc": "", "tls": ""},
+    # External report authorization records (RFC 7489 7.1) of the tenant
+    # domains, written through ns8-dnshelper (bin/publish-report-authorization)
+    "dns_publish": False,
     # Tenants: [{name, domains, mailbox_enabled, imap_host, imap_port,
     # imap_ssl, imap_skip_verify, imap_user, reports_folder,
     # archive_folder, delete}]
@@ -222,6 +229,7 @@ def load_settings():
     except FileNotFoundError:
         pass
     settings["tenants"] = [dict(TENANT_DEFAULTS, **t) for t in settings["tenants"]]
+    settings["report_addresses"] = dict(DEFAULTS["report_addresses"], **(settings.get("report_addresses") or {}))
     return settings
 
 

@@ -11,6 +11,7 @@ import json
 import os
 import sys
 import agent
+import maildns
 import parsedmarc_ns8 as pdm
 
 agent.set_weight(os.path.basename(__file__), 0)
@@ -79,6 +80,12 @@ for idx, t in enumerate(settings["tenants"]):
             err(f"tenants.{idx}.imap_host", "imap_required", name)
         if not t.get("imap_password") and not pdm.read_secret(pdm.tenant_secret(name, "imap_password")):
             err(f"tenants.{idx}.imap_password", "password_required", name)
+
+# Report addresses: same rules as the mail modules use for them (maildns)
+addresses = settings.get("report_addresses") or {}
+for field, error, value in maildns.validation_errors({"dmarc_rua": addresses.get("dmarc", ""),
+                                                      "tls_rpt_rua": addresses.get("tls", "")}):
+    err("report_addresses." + ("dmarc" if field == "dmarc_rua" else "tls"), error, value)
 
 if errors:
     agent.set_status("validation-failed")

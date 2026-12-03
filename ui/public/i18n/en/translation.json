@@ -154,7 +154,18 @@
     "splunk_token": "HEC token",
     "splunk_index": "Index",
     "splunk_skip_verify": "Skip certificate verification",
-    "domain_already_used_in_traefik": "Domain already used in traefik"
+    "domain_already_used_in_traefik": "Domain already used in traefik",
+    "report_addresses": "Report addresses and DNS",
+    "report_addresses_description": "The addresses that receive the reports. ns8-mailcow, ns8-carbonio and ns8-postal put them in the DMARC and TLS-RPT records they create for their domains, when this instance is their DMARC reports module.",
+    "report_address_dmarc": "DMARC report addresses (rua)",
+    "report_address_tls": "TLS report addresses (TLS-RPT)",
+    "dns_publish": "Publish the report authorization records through dnshelper",
+    "dns_publish_tooltip": "When the report address is in another domain than a tenant domain, report senders want <domain>._report._dmarc.<report domain> TXT \"v=DMARC1\" in the report domain (RFC 7489). ns8-dnshelper writes one for each tenant domain, where its Access page lets this module write names *._report._dmarc, type TXT.",
+    "report_authorization_published": "Report authorization records of {domain}: {count} published",
+    "report_authorization_in_sync": "Report authorization records of {domain}: {count} in sync",
+    "report_authorization_unmanaged": "{domain} is not in a zone of dnshelper: add the records at its DNS host",
+    "report_authorization_not_permitted": "dnshelper does not let this module write in the zone of {domain}",
+    "report_authorization_error": "Report authorization records of {domain}: error"
   },
   "about": {
     "title": "About"
@@ -226,6 +237,7 @@
     "tenant_name_duplicated": "Name already used",
     "domain_in_two_tenants": "Domain already used by another tenant",
     "domain_already_used_in_traefik": "Domain already used in traefik",
-    "password_too_short": "At least 10 characters"
+    "password_too_short": "At least 10 characters",
+    "invalid_report_address": "Not an e-mail address or https:// URL"
   }
 }

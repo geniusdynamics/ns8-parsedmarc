@@ -461,6 +461,29 @@
           }
         }
       }
+    },
+    "report_addresses": {
+      "type": "object",
+      "title": "Report addresses",
+      "description": "Addresses that receive the reports, comma separated. The mail modules (ns8-mailcow, ns8-carbonio, ns8-postal) put them in the DMARC (rua) and TLS-RPT records they create, and dns_publish authorizes this domain to receive the reports of the tenant domains.",
+      "additionalProperties": false,
+      "properties": {
+        "dmarc": {
+          "type": "string",
+          "maxLength": 512,
+          "description": "DMARC aggregate reports, like dmarc@reports.example.net"
+        },
+        "tls": {
+          "type": "string",
+          "maxLength": 512,
+          "description": "SMTP TLS reports, like tls@reports.example.net"
+        }
+      }
+    },
+    "dns_publish": {
+      "type": "boolean",
+      "title": "Publish the report authorization records",
+      "description": "Write, through ns8-dnshelper, the record that lets the domain of the DMARC report address receive the reports of each tenant domain: <domain>._report._dmarc.<report domain> TXT \"v=DMARC1\" (RFC 7489, section 7.1). Records it wrote for domains no longer in a tenant are removed."
     }
   }
 }
