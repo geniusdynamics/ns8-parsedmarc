@@ -224,6 +224,21 @@ Check if disabling the metrics withdraws them
     ${rules} =    Redis hash field    module/${module_id}/metrics_alert_rules    parsedmarc
     Should Contain    ${rules}    ParsedmarcStorageDown
 
+Check if the report addresses are published for the mail modules
+    ${output}  ${rc} =    Execute Command    api-cli run module/${module_id}/configure-module --data '{"host":"${TEST_HOST}","report_addresses":{"dmarc":"not-an-address","tls":""}}'
+    ...    return_rc=True
+    Should Not Be Equal As Integers    ${rc}  0
+    Should Contain    ${output}    invalid_report_address
+    Run action    configure-module    {"host":"${TEST_HOST}","report_addresses":{"dmarc":"dmarc@reports.example.net","tls":"tls@reports.example.net"},"dns_publish":true}
+    ${config} =    Run action    get-configuration
+    Should Be Equal    ${config}[report_addresses][dmarc]    dmarc@reports.example.net
+    Should Be Equal    ${config}[report_addresses][tls]    tls@reports.example.net
+    # No dnshelper in the test cluster: reported, the configuration succeeds
+    Should Be Equal    ${config}[report_authorization][reports.example.net][detail]    dnshelper_missing
+    Run action    configure-module    {"host":"${TEST_HOST}","dns_publish":false}
+    ${config} =    Run action    get-configuration
+    Should Be Empty    ${config}[report_authorization]
+
 Check if parsedmarc is removed correctly
     ${rc} =    Execute Command    remove-module --no-preserve ${module_id}
     ...    return_rc=True  return_stdout=False

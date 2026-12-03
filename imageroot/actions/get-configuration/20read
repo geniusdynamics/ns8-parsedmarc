@@ -24,4 +24,11 @@ except Exception as ex:
     print(agent.SD_WARNING + f"cluster metrics module not checked: {ex}", file=sys.stderr)
     config["cluster_metrics"] = {"installed": False, "module_id": "", "grafana_path": ""}
 config["cluster_metrics"]["dashboard_uid"] = pm.dashboard_uid(os.environ["MODULE_ID"])
+# Report authorization records written through ns8-dnshelper
+try:
+    with open("report-authorization.json") as fp:
+        config["report_authorization"] = {k: {f: v.get(f) for f in ("zone", "status", "detail", "records")}
+                                          for k, v in json.load(fp).items()}
+except (OSError, ValueError, AttributeError):
+    config["report_authorization"] = {}
 json.dump(config, fp=sys.stdout)

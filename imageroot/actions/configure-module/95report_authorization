@@ -1,0 +1,15 @@
+#!/bin/bash
+
+#
+# Copyright (C) 2026 Genius Dynamics
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+# External report authorization records of the tenant domains, through
+# ns8-dnshelper (bin/publish-report-authorization). A failure is logged
+# and does not fail the configuration: the next configuration (or domain
+# sync) tries again.
+
+exec 1>&2
+"${AGENT_INSTALL_DIR}/bin/publish-report-authorization" || echo "<4>publish-report-authorization failed"
+exit 0

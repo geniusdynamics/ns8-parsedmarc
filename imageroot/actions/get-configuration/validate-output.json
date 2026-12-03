@@ -352,6 +352,41 @@
           ]
         }
       }
+    },
+    "report_addresses": {
+      "type": "object",
+      "properties": {
+        "dmarc": {
+          "type": "string"
+        },
+        "tls": {
+          "type": "string"
+        }
+      }
+    },
+    "dns_publish": {
+      "type": "boolean"
+    },
+    "report_authorization": {
+      "type": "object",
+      "description": "State of the report authorization records written through ns8-dnshelper, by report domain",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "zone": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "records": {
+            "type": "integer"
+          }
+        }
+      }
     }
   },
   "not": {
