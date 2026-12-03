@@ -1,0 +1,38 @@
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2026 Genius Dynamics
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+# Handler of the domains events (kumomta-domains-changed raised by
+# ns8-kumomta, dmarc-domains-changed raised by any module): the event, on
+# stdin, lists the domains of its source module with their tenant labels
+# and names the parsedmarc instance that receives them. When it names this
+# instance, the domains of each tenant label go to the parsedmarc tenant of
+# the same name. docs/domain-sync.md
+
+import json
+import os
+import sys
+import agent
+import parsedmarc_ns8 as pdm
+
+event = json.load(sys.stdin)
+if event.get("parsedmarc_module") != os.environ["MODULE_ID"]:
+    sys.exit(0)
+source = str(event.get("module_id") or os.environ.get("AGENT_EVENT_SOURCE", "") or "unknown")
+settings = pdm.load_settings()
+state = pdm.load_domain_sync()
+tenants, synced, changed = pdm.sync_tenants(settings["tenants"], event, state.get(source, {}))
+if changed:
+    # configure-module renders the domain map and restarts what needs it;
+    # tenant passwords not sent are kept
+    payload = [{k: v for k, v in t.items() if k in pdm.TENANT_DEFAULTS} for t in tenants]
+    response = agent.tasks.run(agent_id=os.environ["AGENT_ID"], action="configure-module",
+                               data={"tenants": payload}, extra={"isNotificationHidden": True})
+    if response["exit_code"] != 0:
+        print(agent.SD_WARNING + f"domain sync from {source} failed: {response.get('output')}", file=sys.stderr)
+        sys.exit(0)
+state[source] = synced
+pdm.write_file(pdm.DOMAIN_SYNC_STATE, json.dumps(state, sort_keys=True) + "\n", 0o600)

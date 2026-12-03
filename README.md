@@ -210,6 +210,9 @@ reports it receives for its `parsedmarc` address rules with the
 `import-reports` action (role `reportimporter`), without a reports mailbox,
 and keeps its customer domains in the tenants of the same name through the
 `kumomta-domains-changed` event. See [docs/kumomta.md](docs/kumomta.md).
+Other modules can use the same entry points (`import-reports`, and the
+generic `dmarc-domains-changed` event): see
+[docs/domain-sync.md](docs/domain-sync.md).
 
 ## Multi-tenant
 

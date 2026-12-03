@@ -1022,51 +1022,58 @@ def latest_snapshot():
 
 
 # --------------------------------------------------------------------------
-# ns8-kumomta integration (docs/kumomta.md)
+# Reports and tenant domains from other modules: ns8-kumomta, or any module
+# that receives mail (docs/kumomta.md, docs/domain-sync.md)
 # --------------------------------------------------------------------------
 
-KUMOMTA_SYNC_STATE = "kumomta-sync.json"   # {domain: tenant} added by the sync
+DOMAIN_SYNC_STATE = "domain-sync.json"   # {source module: {domain: tenant}} added by the sync
+DOMAIN_SYNC_EVENTS = ("kumomta-domains-changed", "dmarc-domains-changed")
 MAX_IMPORT_MESSAGES = 20
 
 
-def kumomta_tenant_name(label):
-    """parsedmarc tenant name of a KumoMTA tenant label: lowercase letters
-    and digits only ("Customer-Acme" -> "customeracme"); "" if not valid"""
+def sync_tenant_name(label):
+    """parsedmarc tenant name of a tenant label of another module:
+    lowercase letters and digits only ("Customer-Acme" -> "customeracme");
+    "" if not valid"""
     name = re.sub(r"[^a-z0-9]", "", str(label or "").lower())
     return name if TENANT_RE.match(name) else ""
 
 
-def load_kumomta_sync():
+def load_domain_sync():
     try:
-        with open(KUMOMTA_SYNC_STATE) as fp:
+        with open(DOMAIN_SYNC_STATE) as fp:
             data = json.load(fp)
-        return data if isinstance(data, dict) else {}
     except (FileNotFoundError, ValueError):
         return {}
+    if not isinstance(data, dict):
+        return {}
+    return {k: v for k, v in data.items() if isinstance(v, dict)}
 
 
-def kumomta_sync_tenants(tenants, event, synced):
-    """Tenant domains after a kumomta-domains-changed event.
+def sync_tenants(tenants, event, synced):
+    """Tenant domains after a domains event of one source module.
 
-    A domain of ns8-kumomta with a tenant label is added to the existing
-    parsedmarc tenant of the same name (see kumomta_tenant_name). Tenants
-    are never created here: they need a password and a decision. A domain
-    already listed by another tenant stays there. Domains added by an
-    earlier sync and gone from ns8-kumomta (or moved to another tenant) are
-    removed again; domains added by hand are never touched.
+    A domain with a tenant label is added to the existing parsedmarc tenant
+    of the same name (see sync_tenant_name). Tenants are never created here:
+    they need a password and a decision. A domain already listed by another
+    tenant (by hand, or by the sync of another source module) stays there.
+    Domains added by an earlier event of the same source and gone from it
+    (or moved to another tenant label) are removed again; domains added by
+    hand or by other sources are never touched.
 
-    Returns (tenants, synced, changed): new lists, nothing modified in place."""
+    synced: {domain: tenant} added for this source. Returns (tenants,
+    synced, changed): new lists, nothing modified in place."""
     tenants = [dict(t, domains=list(t.get("domains", []))) for t in tenants]
     by_name = {t["name"]: t for t in tenants}
     owner = {d: t["name"] for t in tenants for d in t["domains"]}
     wanted = {}
     for item in event.get("domains", []):
         domain = str(item.get("domain") or "").lower().rstrip(".")
-        name = kumomta_tenant_name(item.get("tenant"))
+        name = sync_tenant_name(item.get("tenant"))
         if not DOMAIN_RE.match(domain) or name not in by_name:
             continue
         if owner.get(domain, name) != name and synced.get(domain) != owner.get(domain):
-            continue  # listed by another tenant, by hand
+            continue  # listed by another tenant, by hand or by another source
         wanted[domain] = name
     new_synced = {}
     changed = False
