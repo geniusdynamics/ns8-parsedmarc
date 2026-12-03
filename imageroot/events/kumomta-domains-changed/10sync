@@ -1,0 +1,35 @@
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2026 Genius Dynamics
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+# ns8-kumomta raises kumomta-domains-changed with its sending and inbound
+# domains and their tenant labels. When its parsedmarc_module setting names
+# this instance, the domains of each tenant label go to the parsedmarc
+# tenant of the same name (lowercase letters and digits), so the reports of
+# a new customer domain land in that tenant at once. docs/kumomta.md
+
+import json
+import os
+import sys
+import agent
+import parsedmarc_ns8 as pdm
+
+event = json.load(sys.stdin)
+if event.get("parsedmarc_module") != os.environ["MODULE_ID"]:
+    sys.exit(0)
+settings = pdm.load_settings()
+synced = pdm.load_kumomta_sync()
+tenants, new_synced, changed = pdm.kumomta_sync_tenants(settings["tenants"], event, synced)
+if changed:
+    # configure-module renders the domain map and restarts what needs it;
+    # tenant passwords not sent are kept
+    payload = [{k: v for k, v in t.items() if k in pdm.TENANT_DEFAULTS} for t in tenants]
+    response = agent.tasks.run(agent_id=os.environ["AGENT_ID"], action="configure-module",
+                               data={"tenants": payload}, extra={"isNotificationHidden": True})
+    if response["exit_code"] != 0:
+        print(agent.SD_WARNING + f"kumomta domain sync failed: {response.get('output')}", file=sys.stderr)
+        sys.exit(0)
+pdm.write_file(pdm.KUMOMTA_SYNC_STATE, json.dumps(new_synced, sort_keys=True) + "\n", 0o600)
