@@ -157,6 +157,56 @@
                 :disabled="busy"
               />
             </template>
+            <h4 class="mg-bottom">{{ $t("settings.report_addresses") }}</h4>
+            <p class="mg-bottom maxwidth helper-text">
+              {{ $t("settings.report_addresses_description") }}
+            </p>
+            <ConfigField
+              name="report_addresses.dmarc"
+              v-model="reportDmarc"
+              :label="$t('settings.report_address_dmarc')"
+              placeholder="dmarc@reports.example.net"
+              :invalid-message="error['report_addresses.dmarc']"
+              :disabled="busy"
+              ref="report_addresses.dmarc"
+            />
+            <ConfigField
+              name="report_addresses.tls"
+              v-model="reportTls"
+              :label="$t('settings.report_address_tls')"
+              placeholder="tls@reports.example.net"
+              :invalid-message="error['report_addresses.tls']"
+              :disabled="busy"
+              ref="report_addresses.tls"
+            />
+            <ConfigField
+              name="dns_publish"
+              type="toggle"
+              v-model="cfg.dns_publish"
+              :label="$t('settings.dns_publish')"
+              :tooltip="$t('settings.dns_publish_tooltip')"
+              :disabled="busy"
+            />
+            <NsInlineNotification
+              v-for="(state, domain) in reportAuthorization"
+              :key="domain"
+              :kind="
+                ['published', 'in_sync'].includes(state.status)
+                  ? 'success'
+                  : state.status === 'unmanaged'
+                  ? 'info'
+                  : 'warning'
+              "
+              class="maxwidth"
+              :title="
+                $t('settings.report_authorization_' + state.status, {
+                  domain,
+                  count: state.records,
+                })
+              "
+              :description="state.detail || ''"
+              :showCloseButton="false"
+            />
             <h4 class="mg-bottom">{{ $t("settings.metrics") }}</h4>
             <ConfigField
               name="metrics_enabled"
@@ -660,6 +710,7 @@ const FIELDS = [
   "dashboards_enabled",
   "grafana_enabled",
   "metrics_enabled",
+  "dns_publish",
   "save_aggregate",
   "save_failure",
   "save_smtp_tls",
@@ -760,6 +811,9 @@ export default {
       ),
       nameserversText: "",
       emailToText: "",
+      reportDmarc: "",
+      reportTls: "",
+      reportAuthorization: {},
       clusterMetrics: { installed: false, module_id: "", grafana_path: "" },
       loading: { getConfiguration: true, configureModule: false },
       error: {
@@ -767,6 +821,8 @@ export default {
         configureModule: "",
         ...empty(FIELDS, ""),
         ...empty(SECRETS, ""),
+        "report_addresses.dmarc": "",
+        "report_addresses.tls": "",
       },
     };
   },
@@ -887,6 +943,10 @@ export default {
         }
         this.nameserversText = (config.nameservers || []).join(", ");
         this.emailToText = (config.email_to || []).join(", ");
+        const addresses = config.report_addresses || {};
+        this.reportDmarc = addresses.dmarc || "";
+        this.reportTls = addresses.tls || "";
+        this.reportAuthorization = config.report_authorization || {};
         this.clusterMetrics = config.cluster_metrics || {
           installed: false,
           module_id: "",
@@ -922,6 +982,7 @@ export default {
       const data = { ...this.cfg };
       data.nameservers = this.linesToList(this.nameserversText);
       data.email_to = this.linesToList(this.emailToText);
+      data.report_addresses = { dmarc: this.reportDmarc, tls: this.reportTls };
       for (const s of SECRETS) {
         if (this.secrets[s]) {
           data[s] = this.secrets[s];
@@ -952,6 +1013,10 @@ export default {
 }
 .maxwidth {
   max-width: 38rem;
+}
+.helper-text {
+  color: $text-02;
+  font-size: 0.875rem;
 }
 .output {
   border-left: 2px solid $ui-03;

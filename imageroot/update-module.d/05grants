@@ -1,0 +1,14 @@
+#!/bin/bash
+
+#
+# Copyright (C) 2026 Genius Dynamics
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+# reportimporter: ns8-kumomta delivers the DMARC and SMTP TLS reports it
+# receives for its "parsedmarc" rules with import-reports (docs/kumomta.md).
+# It requests the role with parsedmarc@any:reportimporter. Also run on
+# update, for the instances created before this role existed.
+
+set -e
+redis-exec SADD "${AGENT_ID}/roles/reportimporter" "import-reports"

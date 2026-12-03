@@ -145,6 +145,13 @@ DEFAULTS = {
     "splunk_url": "",
     "splunk_index": "email",
     "splunk_skip_verify": False,
+    # Addresses that receive the reports, published for the modules that
+    # create DMARC and TLS-RPT records (ns8-mailcow, ns8-carbonio,
+    # ns8-postal: get-configuration report_addresses)
+    "report_addresses": {"dmarc": "", "tls": ""},
+    # External report authorization records (RFC 7489 7.1) of the tenant
+    # domains, written through ns8-dnshelper (bin/publish-report-authorization)
+    "dns_publish": False,
     # Tenants: [{name, domains, mailbox_enabled, imap_host, imap_port,
     # imap_ssl, imap_skip_verify, imap_user, reports_folder,
     # archive_folder, delete}]
@@ -222,6 +229,7 @@ def load_settings():
     except FileNotFoundError:
         pass
     settings["tenants"] = [dict(TENANT_DEFAULTS, **t) for t in settings["tenants"]]
+    settings["report_addresses"] = dict(DEFAULTS["report_addresses"], **(settings.get("report_addresses") or {}))
     return settings
 
 
@@ -1019,3 +1027,76 @@ def latest_snapshot():
     snaps = (os_request(f"/_snapshot/{SNAPSHOT_REPO}/_all", ok404=True) or {}).get("snapshots", [])
     snaps = [s for s in snaps if s.get("state") == "SUCCESS"]
     return sorted(snaps, key=lambda s: s.get("start_time_in_millis", 0))[-1]["snapshot"] if snaps else None
+
+
+# --------------------------------------------------------------------------
+# Reports and tenant domains from other modules: ns8-kumomta, or any module
+# that receives mail (docs/kumomta.md, docs/domain-sync.md)
+# --------------------------------------------------------------------------
+
+DOMAIN_SYNC_STATE = "domain-sync.json"   # {source module: {domain: tenant}} added by the sync
+DOMAIN_SYNC_EVENTS = ("kumomta-domains-changed", "dmarc-domains-changed")
+MAX_IMPORT_MESSAGES = 20
+
+
+def sync_tenant_name(label):
+    """parsedmarc tenant name of a tenant label of another module:
+    lowercase letters and digits only ("Customer-Acme" -> "customeracme");
+    "" if not valid"""
+    name = re.sub(r"[^a-z0-9]", "", str(label or "").lower())
+    return name if TENANT_RE.match(name) else ""
+
+
+def load_domain_sync():
+    try:
+        with open(DOMAIN_SYNC_STATE) as fp:
+            data = json.load(fp)
+    except (FileNotFoundError, ValueError):
+        return {}
+    if not isinstance(data, dict):
+        return {}
+    return {k: v for k, v in data.items() if isinstance(v, dict)}
+
+
+def sync_tenants(tenants, event, synced):
+    """Tenant domains after a domains event of one source module.
+
+    A domain with a tenant label is added to the existing parsedmarc tenant
+    of the same name (see sync_tenant_name). Tenants are never created here:
+    they need a password and a decision. A domain already listed by another
+    tenant (by hand, or by the sync of another source module) stays there.
+    Domains added by an earlier event of the same source and gone from it
+    (or moved to another tenant label) are removed again; domains added by
+    hand or by other sources are never touched.
+
+    synced: {domain: tenant} added for this source. Returns (tenants,
+    synced, changed): new lists, nothing modified in place."""
+    tenants = [dict(t, domains=list(t.get("domains", []))) for t in tenants]
+    by_name = {t["name"]: t for t in tenants}
+    owner = {d: t["name"] for t in tenants for d in t["domains"]}
+    wanted = {}
+    for item in event.get("domains", []):
+        domain = str(item.get("domain") or "").lower().rstrip(".")
+        name = sync_tenant_name(item.get("tenant"))
+        if not DOMAIN_RE.match(domain) or name not in by_name:
+            continue
+        if owner.get(domain, name) != name and synced.get(domain) != owner.get(domain):
+            continue  # listed by another tenant, by hand or by another source
+        wanted[domain] = name
+    new_synced = {}
+    changed = False
+    for domain, name in synced.items():
+        if wanted.get(domain) != name and name in by_name and domain in by_name[name]["domains"]:
+            by_name[name]["domains"].remove(domain)
+            changed = True
+    for domain, name in wanted.items():
+        if domain not in by_name[name]["domains"]:
+            if domain in owner and owner[domain] != name and owner[domain] in by_name:
+                if domain in by_name[owner[domain]]["domains"]:
+                    by_name[owner[domain]]["domains"].remove(domain)
+            by_name[name]["domains"].append(domain)
+            changed = True
+        new_synced[domain] = name
+    for t in tenants:
+        t["domains"] = sorted(set(t["domains"]))
+    return tenants, new_synced, changed

@@ -203,6 +203,29 @@ in the bundled Grafana, which stays on 12.x for reason 1 (see
   report files (XML, gz, zip, eml, mbox) from a directory readable by the
   module user, for example under `/home/parsedmarc1/.config/state`.
 
+## Reports from ns8-kumomta
+
+[ns8-kumomta](https://github.com/geniusdynamics/ns8-kumomta) can deliver the
+reports it receives for its `parsedmarc` address rules with the
+`import-reports` action (role `reportimporter`), without a reports mailbox,
+and keeps its customer domains in the tenants of the same name through the
+`kumomta-domains-changed` event. See [docs/kumomta.md](docs/kumomta.md).
+Other modules can use the same entry points (`import-reports`, and the
+generic `dmarc-domains-changed` event): see
+[docs/domain-sync.md](docs/domain-sync.md).
+
+## Mail modules, report addresses and DNS records
+
+ns8-mailcow, ns8-carbonio and ns8-postal raise `dmarc-domains-changed` too:
+on their *Mail domains* page, choose this instance as *DMARC reports module*
+and a tenant, and their domains join that tenant. `report_addresses`
+(`{"dmarc", "tls"}`, Settings page) are the addresses those modules put in
+the DMARC and TLS-RPT records they create. With `dns_publish` on, this
+module writes through [ns8-dnshelper](https://github.com/danb35/ns8-dnshelper)
+the report authorization record each tenant domain needs when the report
+address is in another domain (`<domain>._report._dmarc.<report domain> TXT
+"v=DMARC1"`). Details: [docs/domain-sync.md](docs/domain-sync.md).
+
 ## Multi-tenant
 
 Tenants are managed on the Tenants page (add, edit, remove) or in the

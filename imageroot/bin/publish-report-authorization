@@ -1,0 +1,133 @@
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2026 Genius Dynamics
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+"""External report authorization records, through ns8-dnshelper.
+
+A domain whose DMARC record sends its aggregate reports to an address of
+another domain (rua=mailto:dmarc@reports.example.net) is only honoured by
+the report senders when that other domain publishes
+
+    <domain>._report._dmarc.reports.example.net  TXT  "v=DMARC1"
+
+(RFC 7489, section 7.1). With dns_publish on, this writes that record for
+every tenant domain, in the zone of each report_addresses.dmarc domain that
+dnshelper manages and lets this module write (rule: names
+*._report._dmarc, type TXT). Records it wrote for domains no longer in a
+tenant are removed; records written by others are never touched.
+
+State: state/report-authorization.json ({report domain: {"names": [...],
+"zone", "status", "detail", "records"}}), read by get-configuration.
+Run at the end of configure-module (and so after each domain sync).
+"""
+
+import json
+import os
+import sys
+
+import agent
+import agent.tasks
+import maildns
+import parsedmarc_ns8 as pdm
+
+STATE_FILE = "report-authorization.json"
+VALUE = "v=DMARC1"
+
+
+def log(message):
+    print(message, file=sys.stderr)
+
+
+def report_domains(settings):
+    found = []
+    for address in str((settings.get("report_addresses") or {}).get("dmarc", "")).split(","):
+        address = address.strip().lower().removeprefix("mailto:")
+        if "@" in address:
+            domain = address.rsplit("@", 1)[1].rstrip(".")
+            if pdm.DOMAIN_RE.match(domain) and domain not in found:
+                found.append(domain)
+    return found
+
+
+def needs_authorization(domain, report_domain):
+    """False when the reports stay in the domain (same domain or a parent
+    or child of it, an approximation of the organizational domain)"""
+    return not (domain == report_domain or domain.endswith("." + report_domain)
+                or report_domain.endswith("." + domain))
+
+
+def publish_for(helper, report_domain, domains, previous_names):
+    """Write the records of domains in the zone of report_domain, remove
+    those of previous_names no longer wanted. Returns the new state."""
+    info, error = helper.call("has-zone", {"name": report_domain})
+    if error:
+        return {"names": previous_names, "zone": "", "status": "error", "detail": error, "records": 0}
+    if not info.get("managed"):
+        return {"names": [], "zone": "", "status": "unmanaged",
+                "detail": "dnshelper does not manage a zone of this domain", "records": 0}
+    zone = info.get("zone", "")
+    if not info.get("allowed") or info.get("access") not in (None, "write"):
+        return {"names": previous_names, "zone": zone, "status": "not_permitted",
+                "detail": "no dnshelper access rule lets this module write *._report._dmarc TXT records", "records": 0}
+    wanted = {f"{d}._report._dmarc.{report_domain}" for d in domains if needs_authorization(d, report_domain)}
+    records = [maildns.record("report_authorization", "TXT", name, VALUE,
+                              "Lets the report domain receive the DMARC reports of the domain") for name in sorted(wanted)]
+    current, error = helper.call("get-records", {"zone": zone, "type": "TXT"})
+    if error:
+        return {"names": previous_names, "zone": zone, "status": "error", "detail": error, "records": 0}
+    existing = current.get("records") or []
+    _, add, _ = maildns.plan_zone(zone, records, existing)
+    remove = []
+    for name in set(previous_names) - wanted:
+        rel = maildns.relative(name, zone)
+        for e in existing:
+            if (e.get("name") or "").lower() == rel and e.get("type") == "TXT" \
+                    and maildns.norm("TXT", e.get("data")) == VALUE:
+                remove.append({"name": e["name"], "type": "TXT", "data": e["data"]})
+    status = "in_sync"
+    for start in range(0, max(len(add), len(remove)), 100):
+        data = {"zone": zone, "label": f"{os.environ.get('MODULE_ID', 'parsedmarc')} report authorization"}
+        if add[start:start + 100]:
+            data["add"] = add[start:start + 100]
+        if remove[start:start + 100]:
+            data["remove"] = remove[start:start + 100]
+        _, error = helper.call("apply-changes", data)
+        if error:
+            return {"names": previous_names, "zone": zone, "status": "error", "detail": error, "records": len(wanted)}
+        status = "published"
+    return {"names": sorted(wanted), "zone": zone, "status": status, "detail": "", "records": len(wanted)}
+
+
+def main():
+    os.chdir(os.environ["AGENT_STATE_DIR"])
+    settings = pdm.load_settings()
+    state = maildns.read_state(STATE_FILE)
+    if not settings.get("dns_publish"):
+        # The records stay: dnshelper lists them under this module
+        if state:
+            maildns.write_state({}, STATE_FILE)
+        return 0
+    rdb = agent.redis_connect(use_replica=True)
+    helper_id = maildns.dnshelper_instance(rdb)
+    domains = sorted({d for t in settings["tenants"] for d in t["domains"]})
+    new = {}
+    for report_domain in report_domains(settings):
+        previous = (state.get(report_domain) or {}).get("names", [])
+        if not helper_id:
+            new[report_domain] = {"names": previous, "zone": "", "status": "error",
+                                  "detail": "dnshelper_missing", "records": 0}
+            continue
+        new[report_domain] = publish_for(maildns.DnsHelper(helper_id, agent.tasks.run), report_domain,
+                                         domains, previous)
+        if new[report_domain]["status"] in ("error", "not_permitted"):
+            log(agent.SD_WARNING + f"report authorization records of {report_domain}: "
+                f"{new[report_domain]['status']} {new[report_domain]['detail']}")
+    maildns.write_state(new, STATE_FILE)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
