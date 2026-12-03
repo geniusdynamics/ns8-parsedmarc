@@ -56,7 +56,11 @@ When `parsedmarc_module` names this instance:
 - a domain that a tenant lists already, added by hand, is left where it is;
 - a domain added by the sync is removed again when it disappears from
   ns8-kumomta or moves to another tenant label. Domains added by hand are
-  never removed. `state/kumomta-sync.json` records what the sync added.
+  never removed. `state/domain-sync.json` records what the sync added, per
+  source module.
+
+The same handler serves the generic `dmarc-domains-changed` event, which
+any other module can raise: see [domain-sync.md](domain-sync.md).
 
 The handler applies the change with `configure-module` (tenant passwords not
 sent are kept), so the domain map and the services follow at once.
