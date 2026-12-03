@@ -136,6 +136,20 @@ Check if sample reports are parsed into the tenant indices
     ${count} =    Document count    dmarc_aggregate-*
     Should Be Equal As Integers    ${count}    0
 
+Check if ns8-kumomta can hand reports over with import-reports
+    # The action ns8-kumomta calls for its "parsedmarc" rules (role reportimporter)
+    Put File    ${CURDIR}/fixtures/aggregate/acme-aggregate.xml    /tmp/kumomta-report.xml
+    ${output}  ${rc} =    Execute Command    printf '{"messages": ["%s"]}' "$(base64 -w0 /tmp/kumomta-report.xml)" | api-cli run module/${module_id}/import-reports --data -
+    ...    return_rc=True
+    Should Be Equal As Integers    ${rc}  0    ${output}
+    Should Contain    ${output}    imported
+    ${output} =    Execute Command    runagent redis-exec SISMEMBER module/${module_id}/roles/reportimporter import-reports
+    Should Be Equal    ${output}    1
+    ${output}  ${rc} =    Execute Command    api-cli run module/${module_id}/import-reports --data '{"messages": ["not base64!"]}'
+    ...    return_rc=True
+    Should Not Be Equal As Integers    ${rc}  0
+    [Teardown]    Execute Command    rm -f /tmp/kumomta-report.xml
+
 Check if the metrics are exported
     ${output}  ${err}  ${rc} =    Execute Command    runagent -m ${module_id} export-metrics
     ...    return_rc=True    return_stderr=True

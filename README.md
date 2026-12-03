@@ -203,6 +203,14 @@ in the bundled Grafana, which stays on 12.x for reason 1 (see
   report files (XML, gz, zip, eml, mbox) from a directory readable by the
   module user, for example under `/home/parsedmarc1/.config/state`.
 
+## Reports from ns8-kumomta
+
+[ns8-kumomta](https://github.com/geniusdynamics/ns8-kumomta) can deliver the
+reports it receives for its `parsedmarc` address rules with the
+`import-reports` action (role `reportimporter`), without a reports mailbox,
+and keeps its customer domains in the tenants of the same name through the
+`kumomta-domains-changed` event. See [docs/kumomta.md](docs/kumomta.md).
+
 ## Multi-tenant
 
 Tenants are managed on the Tenants page (add, edit, remove) or in the
