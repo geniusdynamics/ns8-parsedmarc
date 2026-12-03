@@ -139,7 +139,7 @@ Check if sample reports are parsed into the tenant indices
 Check if ns8-kumomta can hand reports over with import-reports
     # The action ns8-kumomta calls for its "parsedmarc" rules (role reportimporter)
     Put File    ${CURDIR}/fixtures/aggregate/acme-aggregate.xml    /tmp/kumomta-report.xml
-    ${output}  ${rc} =    Execute Command    api-cli run module/${module_id}/import-reports --data "{\"messages\": [\"$(base64 -w0 /tmp/kumomta-report.xml)\"]}"
+    ${output}  ${rc} =    Execute Command    printf '{"messages": ["%s"]}' "$(base64 -w0 /tmp/kumomta-report.xml)" | api-cli run module/${module_id}/import-reports --data -
     ...    return_rc=True
     Should Be Equal As Integers    ${rc}  0    ${output}
     Should Contain    ${output}    imported
