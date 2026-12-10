@@ -50,7 +50,7 @@ buildah config --entrypoint=/ \
     --label="org.nethserver.rootfull=0" \
     --label="org.nethserver.min-core=3.20.1" \
     --label="org.nethserver.volumes=opensearch-data opensearch-snapshots" \
-    --label="org.nethserver.images=ghcr.io/domainaware/parsedmarc:11.3.0 docker.io/opensearchproject/opensearch:3.8.0 docker.io/opensearchproject/opensearch-dashboards:3.8.0 docker.io/grafana/grafana:12.4.14" \
+    --label="org.nethserver.images=ghcr.io/domainaware/parsedmarc:11.3.0 opensearchproject/opensearch:3.10.1 opensearchproject/opensearch-dashboards:3.10.0 grafana/grafana:12.4.17" \
     "${container}"
 # Commit the image
 buildah commit "${container}" "${repobase}/${reponame}"
