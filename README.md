@@ -197,6 +197,13 @@ in the bundled Grafana, which stays on 12.x for reason 1 (see
   cluster that publish the `imap` service (ns8-mail: VPN address, port 143,
   STARTTLS). The mailbox user and password are typed in: mailbox lists of
   ns8-mail need a mail admin role this module does not request.
+- **NS8 mail on the same node**: a container cannot reliably reach the node's
+  public host name (rootless loopback and NAT hairpin). Use
+  `host.containers.internal` as IMAP host with port 993, and enable "Skip
+  certificate verification": Dovecot's certificate is for the mail host name,
+  not for that address. If `ns8-crowdsec` runs on the node, whitelist the
+  node's public IP (and `169.254.1.2`): the connection appears to come from the
+  node itself, and a self-ban blocks IMAP polling.
 - Each mailbox runs its own parsedmarc process,
   `parsedmarc-watch@<name>.service` (`default`, `t-<tenant>`).
 - Local files: `runagent -m parsedmarc1 parsedmarc-import <dir>` parses

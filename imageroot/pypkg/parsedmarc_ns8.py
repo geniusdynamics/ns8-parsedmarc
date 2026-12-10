@@ -492,7 +492,10 @@ def backend_endpoint(settings):
 def _ini_value(value):
     if isinstance(value, bool):
         return "True" if value else "False"
-    return str(value).replace("%", "%%").replace("\n", " ")
+    # parsedmarc reads its INI files with ConfigParser(interpolation=None), so a
+    # '%' is literal: escaping it to '%%' would send '%%' to the IMAP server and
+    # break the authentication of a password containing '%' (issue #9).
+    return str(value).replace("\n", " ")
 
 
 def _ini(sections):

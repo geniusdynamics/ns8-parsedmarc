@@ -180,6 +180,7 @@
               name="imap_host"
               v-model="form.imap_host"
               :label="$t('settings.imap_host')"
+              :tooltip="$t('settings.imap_host_tooltip')"
               :invalid-message="error.imap_host"
               :disabled="loading.save"
               ref="imap_host"

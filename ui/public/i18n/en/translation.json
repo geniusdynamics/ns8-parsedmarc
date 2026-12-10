@@ -77,6 +77,7 @@
     "input_type": "Mailbox type",
     "input_none": "None (tenant mailboxes or imports only)",
     "imap_host": "IMAP server",
+    "imap_host_tooltip": "Same node as NS8 Mail: use host.containers.internal with port 993 and enable certificate verification skip. If CrowdSec runs here, whitelist the node's public IP and 169.254.1.2.",
     "imap_ssl": "Implicit TLS",
     "imap_ssl_tooltip": "On for port 993; off for STARTTLS on port 143",
     "pick_mail_server": "Pick a mail server of the cluster",
