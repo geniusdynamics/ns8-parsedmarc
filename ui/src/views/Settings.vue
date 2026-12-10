@@ -295,6 +295,7 @@
                 name="imap_host"
                 v-model="cfg.imap_host"
                 :label="$t('settings.imap_host')"
+                :tooltip="$t('settings.imap_host_tooltip')"
                 placeholder="imap.example.org"
                 :invalid-message="error.imap_host"
                 :disabled="busy"
