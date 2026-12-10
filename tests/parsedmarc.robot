@@ -54,18 +54,20 @@ Cluster Prometheus URL
     ${metrics_id} =    Execute Command    runagent redis-exec GET cluster/default_instance/metrics
     Skip If    $metrics_id in ('', 'None')    The cluster has no metrics module
     ${path} =    Execute Command    runagent -m ${metrics_id} python3 -c 'import os; print(os.environ.get("PROMETHEUS_PATH", "").strip("/"))'
+    # NS8 metrics protects Prometheus with basic auth; the credentials are in its state dir
+    ${creds} =    Execute Command    runagent -m ${metrics_id} python3 -c 'import json; c = json.load(open("basic_auth.json")); print(c["username"] + ":" + c["password"], end="")'
     ${url} =    Evaluate    'http://127.0.0.1:9091' + ('/' + $path if $path else '')
-    RETURN    ${url}
+    RETURN    ${url}    ${creds}
 
 Prometheus rules should contain
-    [Arguments]    ${url}    ${alert}
-    ${output} =    Execute Command    curl -s ${url}/api/v1/rules
+    [Arguments]    ${url}    ${creds}    ${alert}
+    ${output} =    Execute Command    curl -s -u '${creds}' ${url}/api/v1/rules
     Should Contain    ${output}    "${alert}"
 
 Prometheus should have the series
-    [Arguments]    ${url}
+    [Arguments]    ${url}    ${creds}
     Execute Command    runagent -m node refresh-module-metrics
-    ${output} =    Execute Command    curl -s --get --data-urlencode 'query=parsedmarc_up{module_id="${module_id}"}' ${url}/api/v1/query
+    ${output} =    Execute Command    curl -s -u '${creds}' --get --data-urlencode 'query=parsedmarc_up{module_id="${module_id}"}' ${url}/api/v1/query
     ${result} =    Evaluate    json.loads($output)    modules=json
     Should Not Be Empty    ${result}[data][result]
     Should Be Equal    ${result}[data][result][0][value][1]    1
@@ -169,15 +171,15 @@ Check if the alert rules and the dashboard are published
     Should Be Equal    ${uids}    ${{ ['prometheus'] }}
 
 Check if the cluster Prometheus loads the alert rules
-    ${url} =    Cluster Prometheus URL
-    Wait Until Keyword Succeeds    3 min    10s    Prometheus rules should contain    ${url}    ParsedmarcStorageDown
+    ${url}    ${creds} =    Cluster Prometheus URL
+    Wait Until Keyword Succeeds    3 min    10s    Prometheus rules should contain    ${url}    ${creds}    ParsedmarcStorageDown
 
 Check if the cluster Prometheus collects the metrics
-    ${url} =    Cluster Prometheus URL
+    ${url}    ${creds} =    Cluster Prometheus URL
     ${rc} =    Execute Command    test -x /var/lib/nethserver/node/bin/refresh-module-metrics
     ...    return_rc=True    return_stdout=False
     Skip If    ${rc} != 0    The core has no export-metrics collector (3.24.0 or later)
-    Wait Until Keyword Succeeds    5 min    20s    Prometheus should have the series    ${url}
+    Wait Until Keyword Succeeds    5 min    20s    Prometheus should have the series    ${url}    ${creds}
 
 Check if a tenant reads only its own indices
     ${own} =    Document count    acme_dmarc_aggregate-*
